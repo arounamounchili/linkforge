@@ -11,10 +11,10 @@ By default, LinkForge calculates the mass properties (Inertia Tensor and Center 
 3. Ensure **Auto-Calculate Inertia** is **CHECKED**.
 4. Set the **Mass** (kg).
 
-The inertia tensor will be computed using the bounding box (for primitives) or the mesh volume approximation.
+The inertia tensor and Center of Gravity (CoG) are computed from all collision geometries on the link (falling back to all visual geometries if no collisions exist). Primitives (`Box`, `Cylinder`, `Sphere`) use exact analytic formulas, while closed meshes in Blender use exact polyhedral (Mirtich) integration. Multi-part links are combined using volume-weighted CoG and the parallel-axis theorem.
 
 :::{important}
-For complex meshes, the automatic calculation approximates the shape as a solid primitive (Box/Cylinder/Sphere) based on the visual geometry dimensions. For higher precision, consider decomposing your mesh or providing custom inertia values.
+Multi-geometry combination assumes **uniform density** and **non-overlapping** collision volumes (overlapping regions are counted per part). Open or non-manifold meshes fall back to a bounding-box approximation with a warning.
 :::
 
 :::{note}
@@ -25,7 +25,7 @@ For complex meshes, the automatic calculation approximates the shape as a solid 
 
 Sometimes, the geometric center is not the physical center of mass (e.g., a battery pack inside a chassis). You can manually offset the Center of Mass (COM).
 
-1. **Uncheck** "Auto-Calculate Inertia".
+1. **Uncheck** "Auto-Calculate Inertia" (the manual fields are automatically pre-filled with the computed tensor and CoG so you can tweak them directly).
 2. You will see new fields for **Inertial Origin**:
    - **Pos**: XYZ offset from the link origin.
    - **Rot**: RPY rotation of the inertia frame (radians, **XYZ order**).
