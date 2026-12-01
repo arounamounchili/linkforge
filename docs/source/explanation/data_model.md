@@ -31,7 +31,7 @@ This structure allows for **non-destructive editing**. You can hide all collisio
 ### 3. Automatic Physics & Linting
 LinkForge bridges the gap between Blender's visual bounding boxes and URDF's inertia tensors. As a linter, it ensures the connection is physically consistent, automatically calculating a valid inertia tensor based on the link's geometry and total mass.
 
-Note: LinkForge calculates the inertia tensor based on the primary collision or visual geometry and scales it to match the total mass you define in the Link properties.
+Note: LinkForge combines all collision geometries on a link (falling back to all visual geometries if no collisions exist) using volume-weighted Center of Gravity and the parallel-axis theorem, scaled to match the total mass you define in the Link properties.
 
 ---
 

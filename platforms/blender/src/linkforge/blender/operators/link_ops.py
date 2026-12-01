@@ -11,7 +11,6 @@ from bpy.types import Context, Operator
 
 from ..adapters.geometry_extractor import (
     detect_primitive_type,
-    extract_mesh_triangles,
 )
 from ..constants import (
     DEFAULT_LINK_GIZMO_SIZE,
@@ -21,7 +20,7 @@ from ..constants import (
     SUFFIX_COLLISION,
     SUFFIX_VISUAL,
 )
-from ..core import InertiaTensor, Vector3, get_logger
+from ..core import get_logger
 from ..core.constants import (
     GEOM_BOX,
     GEOM_CYLINDER,
@@ -97,7 +96,7 @@ def execute_collision_preview_update() -> float | None:
 
 
 def calculate_inertia_for_link(link_obj: bpy.types.Object) -> bool:
-    """Calculate inertia tensor for a link.
+    """Calculate combined inertia tensor and CoG for a link.
 
     Args:
         link_obj: The link object (Empty)
@@ -105,115 +104,9 @@ def calculate_inertia_for_link(link_obj: bpy.types.Object) -> bool:
     Returns:
         True if successful, False otherwise
     """
-    if (
-        not link_obj
-        or not hasattr(link_obj, PROP_LINK)
-        or not typing.cast("LinkPropertyGroup", getattr(link_obj, PROP_LINK)).is_robot_link
-    ):
-        return False
+    from ..logic.inertia_calculator import populate_link_inertia_properties
 
-    lf = typing.cast("LinkPropertyGroup", getattr(link_obj, PROP_LINK))
-
-    from ..core import Box, Cylinder, Sphere, calculate_inertia, validate_mesh_topology
-    from ..core.physics import calculate_mesh_inertia_from_triangles
-
-    # Calculate inertia from child meshes (new architecture: link Empty + children)
-    try:
-        # Find collision children (preferred for inertia calculation)
-        collision_children = [
-            child
-            for child in link_obj.children
-            if child.type == "MESH" and SUFFIX_COLLISION in child.name.lower()
-        ]
-
-        # If no collision, use visual meshes
-        if not collision_children:
-            target_children = [
-                child
-                for child in link_obj.children
-                if child.type == "MESH" and SUFFIX_VISUAL in child.name.lower()
-            ]
-        else:
-            target_children = collision_children
-
-        if not target_children:
-            return False
-
-        # If multiple meshes, we need to combine them (complex)
-        # For now, just use the first one or the largest one
-        # Ideally we should sum them up properly
-        target_obj = target_children[0]
-
-        # Get mass (user input)
-        mass = lf.mass
-        if mass <= 0:
-            mass = 1.0  # Default to 1kg if not set
-
-        # Try to detect primitive type first (faster/cleaner)
-
-        geom_props = getattr(target_obj, PROP_GEOM, None)
-        if geom_props and getattr(geom_props, "geometry_type", None) in (
-            GEOM_BOX,
-            GEOM_CYLINDER,
-            GEOM_SPHERE,
-        ):
-            prim_type = geom_props.geometry_type
-        else:
-            prim_type = detect_primitive_type(target_obj)
-
-        tensor = None
-
-        if prim_type and prim_type != "mesh":
-            # Use primitive calculation
-            dims = target_obj.dimensions
-
-            # Primitive calculation expects dimensions
-            if prim_type == GEOM_BOX:
-                # Convert mathutils.Vector to core Vector3
-                size = Vector3(dims.x, dims.y, dims.z)
-                tensor = calculate_inertia(Box(size=size), mass)
-            elif prim_type == GEOM_SPHERE:
-                radius = max(dims[0], dims[1], dims[2]) / 2.0
-                tensor = calculate_inertia(Sphere(radius=radius), mass)
-            elif prim_type == GEOM_CYLINDER:
-                radius = max(dims[0], dims[1]) / 2.0
-                length = dims[2]
-                tensor = calculate_inertia(Cylinder(radius=radius, length=length), mass)
-        else:
-            # Mesh fallback
-            res = extract_mesh_triangles(target_obj, as_numpy=False)
-            if res:
-                verts, faces = res
-
-                # Ensure mesh is not empty to avoid physics engine crashes
-                if not verts or not faces:
-                    logger.warning(
-                        f"Skipping inertia calculation for link '{link_obj.name}': "
-                        f"Visual object '{target_obj.name}' has no geometry (mesh is empty)."
-                    )
-                    return False
-
-                # Mandatory topology validation for mesh inertia
-                validate_mesh_topology(verts, faces, name=target_obj.name)
-                tensor = calculate_mesh_inertia_from_triangles(verts, faces, mass)
-
-        if tensor is not None:
-            # Final validation for type-checker
-            t: InertiaTensor = tensor
-            # Update Link properties (explicitly cast to float to avoid Blender property set errors)
-            lf.inertia_ixx = float(t.ixx)
-            lf.inertia_iyy = float(t.iyy)
-            lf.inertia_izz = float(t.izz)
-            lf.inertia_ixy = float(t.ixy)
-            lf.inertia_ixz = float(t.ixz)
-            lf.inertia_iyz = float(t.iyz)
-            return True
-
-        return False
-
-    except Exception as e:
-        logger.error(f"Error calculating inertia for {link_obj.name}: {e}", exc_info=True)
-        return False
+    return populate_link_inertia_properties(link_obj)
 
 
 class LINKFORGE_OT_add_empty_link(Operator):

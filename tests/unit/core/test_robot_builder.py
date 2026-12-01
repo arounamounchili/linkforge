@@ -555,17 +555,29 @@ class TestRobotBuilder:
         assert limits.effort == 10.0
         assert limits.velocity == 5.0
 
-    def test_inertia_warnings(self, caplog) -> None:
-        """Test logging warnings when multiple visuals/collisions are used for inertia."""
-        builder = RobotBuilder("warn")
-        # Multiple collisions
-        builder.link("l1_wc").collision(box(1, 1, 1)).collision(box(2, 2, 2)).mass(1.0).root()
-        assert "multiple collisions" in caplog.text
+    def test_multi_geometry_inertia_combination(self) -> None:
+        """Test that multiple collisions/visuals combine via CoG and parallel-axis theorem."""
+        builder = RobotBuilder("multi_inertia")
+        # Two equal 1x1x1 boxes at x = -1 and x = +1 -> combined CoG at (0, 0, 0)
+        builder.link("l1_mc").collision(box(1, 1, 1), xyz=(-1.0, 0.0, 0.0)).collision(
+            box(1, 1, 1), xyz=(1.0, 0.0, 0.0)
+        ).mass(2.0).root()
+        l1 = builder.robot.get_link("l1_mc")
+        assert l1 is not None and l1.inertial is not None
+        assert l1.inertial.origin.xyz.to_tuple() == pytest.approx((0.0, 0.0, 0.0))
+        # Each 1kg 1x1x1 box has Ixx=Iyy=Izz=1/6; shifting +/-1 along X adds 1*1^2=1 to Iyy and Izz
+        assert l1.inertial.inertia.ixx == pytest.approx(2.0 / 6.0)
+        assert l1.inertial.inertia.iyy == pytest.approx(2.0 / 6.0 + 2.0)
+        assert l1.inertial.inertia.izz == pytest.approx(2.0 / 6.0 + 2.0)
 
-        caplog.clear()
-        # Multiple visuals
-        builder.link("l1_wv").visual(box(1, 1, 1)).visual(box(2, 2, 2)).mass(1.0).root()
-        assert "multiple visuals" in caplog.text
+        # Fallback to multiple visuals when no collisions exist
+        builder2 = RobotBuilder("multi_visual_inertia")
+        builder2.link("l1_mv").visual(box(1, 1, 1), xyz=(0.0, -2.0, 0.0)).visual(
+            box(1, 1, 1), xyz=(0.0, 2.0, 0.0)
+        ).mass(2.0).root()
+        l2 = builder2.robot.get_link("l1_mv")
+        assert l2 is not None and l2.inertial is not None
+        assert l2.inertial.origin.xyz.to_tuple() == pytest.approx((0.0, 0.0, 0.0))
 
     def test_ros2_control_named_system_not_found(self) -> None:
         """Test error when specific ros2_control system name is not found."""

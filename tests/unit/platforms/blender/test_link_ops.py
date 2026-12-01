@@ -359,11 +359,11 @@ class TestInertiaCalculation:
 
         with (
             patch(
-                "linkforge.blender.operators.link_ops.detect_primitive_type",
+                "linkforge.blender.logic.inertia_calculator.detect_primitive_type",
                 return_value=None,
             ),
             patch(
-                "linkforge.blender.operators.link_ops.extract_mesh_triangles",
+                "linkforge.blender.logic.inertia_calculator.extract_mesh_triangles",
                 return_value=([], []),
             ),
         ):
@@ -820,15 +820,28 @@ class TestLinkRobustness:
         # Mass = 0
         safe_get_linkforge(link_obj).mass = 0
 
-        with patch("linkforge.core.physics.calculate_mesh_inertia_from_triangles") as mock_calc:
-            mock_calc.return_value = MagicMock(ixx=1, iyy=1, izz=1)
-            with patch("linkforge.blender.operators.link_ops.extract_mesh_triangles") as mock_ext:
-                mock_ext.return_value = (None, None)
-                assert not calculate_inertia_for_link(link_obj)
+        with (
+            patch(
+                "linkforge.blender.logic.inertia_calculator.detect_primitive_type",
+                return_value=None,
+            ),
+            patch(
+                "linkforge.blender.logic.inertia_calculator.calculate_mesh_mass_properties_from_triangles"
+            ) as mock_calc,
+            patch("linkforge.blender.logic.inertia_calculator.extract_mesh_triangles") as mock_ext,
+        ):
+            from linkforge.core import InertiaTensor, Vector3
 
-                with patch("linkforge.core.validate_mesh_topology"):
-                    mock_ext.return_value = ([1], [1])
-                    assert calculate_inertia_for_link(link_obj)
+            mock_calc.return_value = (
+                1.0,
+                Vector3(0.0, 0.0, 0.0),
+                InertiaTensor(ixx=1, iyy=1, izz=1),
+            )
+            mock_ext.return_value = (None, None)
+            assert not calculate_inertia_for_link(link_obj)
+
+            mock_ext.return_value = ([1], [1])
+            assert calculate_inertia_for_link(link_obj)
 
     def test_operators_remaining(self, scene) -> None:
         # LINKFORGE_OT_calculate_inertia

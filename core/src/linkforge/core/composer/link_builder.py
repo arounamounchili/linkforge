@@ -60,7 +60,11 @@ from ..models.sensor import (
     SensorType,
 )
 from ..models.transmission import Transmission
-from ..physics.inertia import calculate_inertia
+from ..physics.inertia import (
+    InertialPart,
+    calculate_geometry_mass_properties,
+    combine_inertias,
+)
 
 if TYPE_CHECKING:
     from .interfaces import IComposer
@@ -955,30 +959,26 @@ class LinkBuilder:
             return None
 
         if l_state.inertia is None:
-            source_geometry = None
-            source_origin = Transform.identity()
+            sources = l_state.collisions or l_state.visuals
 
-            if l_state.collisions:
-                if len(l_state.collisions) > 1:
-                    logger.warning(
-                        "Auto-calculating inertia for link '%s' with multiple collisions. Only the first geometry is used.",
-                        self._link_name,
+            if sources:
+                parts = []
+                for item in sources:
+                    vol, local_com, unit_inertia = calculate_geometry_mass_properties(
+                        item.geometry, mass=1.0
                     )
-                source_geometry = l_state.collisions[0].geometry
-                source_origin = l_state.collisions[0].origin
-            elif l_state.visuals:
-                if len(l_state.visuals) > 1:
-                    logger.warning(
-                        "Auto-calculating inertia for link '%s' with multiple visuals. Only the first geometry is used.",
-                        self._link_name,
+                    parts.append(
+                        InertialPart(
+                            volume=vol,
+                            origin=item.origin,
+                            local_com=local_com,
+                            unit_inertia=unit_inertia,
+                        )
                     )
-                source_geometry = l_state.visuals[0].geometry
-                source_origin = l_state.visuals[0].origin
-
-            if source_geometry:
-                l_state.inertia = calculate_inertia(source_geometry, l_state.mass)
+                combined_origin, combined_inertia = combine_inertias(parts, l_state.mass)
+                l_state.inertia = combined_inertia
                 if l_state.inertial_origin is None:
-                    l_state.inertial_origin = source_origin
+                    l_state.inertial_origin = combined_origin
             else:
                 l_state.inertia = InertiaTensor.stability_floor()
 

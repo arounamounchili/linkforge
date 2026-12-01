@@ -614,6 +614,7 @@ def create_link_object(
         props.mass = link.inertial.mass
 
         if link.inertial.inertia:
+            props.use_auto_inertia = False  # Set before populating so toggle doesn't overwrite
             inertia = link.inertial.inertia
             props.inertia_ixx = inertia.ixx
             props.inertia_ixy = inertia.ixy
@@ -621,7 +622,6 @@ def create_link_object(
             props.inertia_iyy = inertia.iyy
             props.inertia_iyz = inertia.iyz
             props.inertia_izz = inertia.izz
-            props.use_auto_inertia = False  # Don't recalculate
 
         # Store inertial origin
         if link.inertial.origin:
