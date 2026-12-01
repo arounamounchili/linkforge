@@ -9,6 +9,7 @@ import bpy
 from tests.blender_test_utils import (
     create_mesh_object,
     safe_get_linkforge,
+    safe_get_linkforge_scene,
     safe_update,
 )
 
@@ -17,6 +18,8 @@ class TestPhysicsInertiaIntegration:
     def test_inertia_calculation_primitive_box(self, blender_clean_scene) -> None:
         """Verify inertia calculation for a primitive box matches theory."""
         scene = bpy.context.scene
+        lf_scene = safe_get_linkforge_scene(scene)
+        lf_scene.robot_name = "multi_collision_bot"
         ops: Any = bpy.ops
 
         ops.linkforge.add_empty_link()
@@ -45,6 +48,8 @@ class TestPhysicsInertiaIntegration:
     def test_collision_mesh_generation_convex_hull(self, blender_clean_scene) -> None:
         """Verify that convex hull collision generation works and parents correctly."""
         scene = bpy.context.scene
+        lf_scene = safe_get_linkforge_scene(scene)
+        lf_scene.robot_name = "multi_collision_bot"
         ops: Any = bpy.ops
         ops.linkforge.add_empty_link()
         link_obj = bpy.context.active_object
@@ -76,6 +81,8 @@ class TestPhysicsInertiaIntegration:
         from linkforge.blender.adapters.blender_to_core import scene_to_robot
 
         scene = bpy.context.scene
+        lf_scene = safe_get_linkforge_scene(scene)
+        lf_scene.robot_name = "multi_collision_bot"
         ops: Any = bpy.ops
 
         ops.linkforge.add_empty_link()
@@ -129,6 +136,8 @@ class TestPhysicsInertiaIntegration:
         import pytest
 
         scene = bpy.context.scene
+        lf_scene = safe_get_linkforge_scene(scene)
+        lf_scene.robot_name = "multi_collision_bot"
         ops: Any = bpy.ops
 
         ops.linkforge.add_empty_link()
