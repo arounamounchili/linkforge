@@ -12,11 +12,18 @@ Core Components:
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
+from dataclasses import dataclass
 from functools import lru_cache
 from math import isfinite
 from typing import Final
 
-from .._utils.math_utils import is_positive_semi_definite_3x3, sylvester_minors_3x3
+from .._utils.math_utils import (
+    clean_float,
+    is_positive_semi_definite_3x3,
+    rpy_to_rotation_matrix,
+    sylvester_minors_3x3,
+)
 from ..constants import (
     DEFAULT_INERTIA_CACHE_SIZE,
     DEGENERATE_VOL_THRESHOLD,
@@ -26,7 +33,7 @@ from ..constants import (
 )
 from ..exceptions import RobotMathError, RobotPhysicsError, ValidationErrorCode
 from ..logging_config import get_logger
-from ..models.geometry import Box, Cylinder, Geometry, Mesh, Sphere
+from ..models.geometry import Box, Cylinder, Geometry, Mesh, Sphere, Transform, Vector3
 from ..models.link import InertiaTensor
 from .mesh_validation import validate_mesh_topology
 
@@ -116,39 +123,29 @@ def calculate_sphere_inertia(sphere: Sphere, mass: float) -> InertiaTensor:
     return _calculate_sphere_inertia_cached(sphere.radius, mass)
 
 
-def calculate_mesh_inertia_from_triangles(
+def calculate_mesh_mass_properties_from_triangles(
     vertices: list[tuple[float, float, float]],
     triangles: list[tuple[int, int, int]],
     mass: float,
-) -> InertiaTensor:
-    """Calculate inertia tensor for a triangle mesh using the Mirtich algorithm.
+) -> tuple[float, Vector3, InertiaTensor]:
+    """Calculate volume, center of mass, and inertia tensor for a triangle mesh.
 
-    Based on: Brian Mirtich, "Fast and Accurate Computation of Polyhedral Mass Properties,"
-    Journal of Graphics Tools, volume 1, number 2, pages 31-50, 1996.
-
-    This implementation uses the Divergence Theorem to convert volume integrals into
-    surface integrals across triangles. The calculation follows 4 phases:
-
-    1. Validation: Ensures mesh topology and numerical integrity.
-    2. Conditioning: Translates mesh to a local mean origin to preserve floating-point precision.
-    3. Integration: Accumulates signed volume and moments across all tetrahedra.
-    4. Normalization: Applies Parallel Axis Theorem and density scaling to produce
-       the final tensor about the Center of Mass (CoM).
+    Uses the Mirtich algorithm (Divergence Theorem) to integrate mass properties
+    over closed, consistently wound triangle meshes.
 
     Args:
-        vertices: List of (x, y, z) vertex coordinates in meters
-        triangles: List of (v0, v1, v2) triangle indices
-        mass: Total mass in kg
+        vertices: List of (x, y, z) vertex coordinates in meters.
+        triangles: List of (v0, v1, v2) triangle indices.
+        mass: Total mass in kg.
 
     Returns:
-        Inertia tensor about center of mass in kg·m²
+        Tuple of ``(volume, center_of_mass, inertia_tensor)`` where
+        ``center_of_mass`` is in the mesh's local coordinate frame and
+        ``inertia_tensor`` is about that center of mass in kg·m².
 
     Raises:
-        RobotPhysicsError: If mesh is non-manifold, zero-volume, or physically unstable
+        RobotPhysicsError: If mesh is non-manifold, zero-volume, or physically unstable.
     """
-    if mass < MIN_MASS_STABILITY_THRESHOLD:
-        return _get_stability_fallback()
-
     # --- 1. Topology & Numerical Validation ---
     _validate_mesh_inputs(vertices, triangles)
     validate_mesh_topology(vertices, triangles, strict=False)
@@ -282,6 +279,10 @@ def calculate_mesh_inertia_from_triangles(
             target="MeshCOM",
         )
 
+    if mass < MIN_MASS_STABILITY_THRESHOLD:
+        centroid = Vector3(cx + mean[0], cy + mean[1], cz + mean[2])
+        return total_volume, centroid, _get_stability_fallback()
+
     density = mass / total_volume
 
     i_xx, i_yy, i_zz = (i * density for i in (i_xx, i_yy, i_zz))
@@ -312,7 +313,8 @@ def calculate_mesh_inertia_from_triangles(
             value=(delta1, delta2, delta3),
         )
 
-    return InertiaTensor(
+    centroid = Vector3(cx + mean[0], cy + mean[1], cz + mean[2])
+    tensor = InertiaTensor(
         ixx=max(i_xx, MIN_INERTIA_STABILITY_VALUE),
         ixy=i_xy,
         ixz=i_xz,
@@ -320,6 +322,35 @@ def calculate_mesh_inertia_from_triangles(
         iyz=i_yz,
         izz=max(i_zz, MIN_INERTIA_STABILITY_VALUE),
     )
+    return total_volume, centroid, tensor
+
+
+def calculate_mesh_inertia_from_triangles(
+    vertices: list[tuple[float, float, float]],
+    triangles: list[tuple[int, int, int]],
+    mass: float,
+) -> InertiaTensor:
+    """Calculate inertia tensor for a triangle mesh using the Mirtich algorithm.
+
+    Based on: Brian Mirtich, "Fast and Accurate Computation of Polyhedral Mass Properties,"
+    Journal of Graphics Tools, volume 1, number 2, pages 31-50, 1996.
+
+    Args:
+        vertices: List of (x, y, z) vertex coordinates in meters
+        triangles: List of (v0, v1, v2) triangle indices
+        mass: Total mass in kg
+
+    Returns:
+        Inertia tensor about center of mass in kg·m²
+
+    Raises:
+        RobotPhysicsError: If mesh is non-manifold, zero-volume, or physically unstable
+    """
+    if mass < MIN_MASS_STABILITY_THRESHOLD:
+        return _get_stability_fallback()
+
+    _, _, tensor = calculate_mesh_mass_properties_from_triangles(vertices, triangles, mass)
+    return tensor
 
 
 def _validate_mesh_inputs(
@@ -391,3 +422,178 @@ def calculate_inertia(geometry: Geometry, mass: float) -> InertiaTensor:
         target="Geometry",
         value=type(geometry),
     )
+
+
+@dataclass(frozen=True)
+class InertialPart:
+    """Mass properties of a single geometry component within a link."""
+
+    volume: float
+    origin: Transform
+    local_com: Vector3
+    unit_inertia: InertiaTensor
+
+
+def calculate_geometry_mass_properties(
+    geometry: Geometry, mass: float = 1.0
+) -> tuple[float, Vector3, InertiaTensor]:
+    """Return ``(volume, local_com, inertia_about_local_com)`` for a geometry."""
+    if isinstance(geometry, (Box, Cylinder, Sphere)):
+        return geometry.volume(), Vector3(0.0, 0.0, 0.0), calculate_inertia(geometry, mass)
+    if isinstance(geometry, Mesh):
+        bbox_vol = abs(geometry.scale.x * geometry.scale.y * geometry.scale.z)
+        return (
+            bbox_vol,
+            Vector3(0.0, 0.0, 0.0),
+            calculate_mesh_inertia_approximation(geometry, mass),
+        )
+
+    raise RobotPhysicsError(
+        ValidationErrorCode.INVALID_VALUE,
+        f"Unsupported geometry type: {type(geometry).__name__}",
+        target="Geometry",
+        value=type(geometry),
+    )
+
+
+def _scale_inertia_tensor(tensor: InertiaTensor, scale: float) -> InertiaTensor:
+    """Scale all components of an inertia tensor by a positive scalar."""
+    return InertiaTensor(
+        ixx=max(clean_float(tensor.ixx * scale), MIN_INERTIA_STABILITY_VALUE),
+        ixy=clean_float(tensor.ixy * scale),
+        ixz=clean_float(tensor.ixz * scale),
+        iyy=max(clean_float(tensor.iyy * scale), MIN_INERTIA_STABILITY_VALUE),
+        iyz=clean_float(tensor.iyz * scale),
+        izz=max(clean_float(tensor.izz * scale), MIN_INERTIA_STABILITY_VALUE),
+    )
+
+
+def _rotate_inertia_tensor(
+    tensor: InertiaTensor,
+    rot: tuple[
+        tuple[float, float, float],
+        tuple[float, float, float],
+        tuple[float, float, float],
+    ],
+) -> tuple[float, float, float, float, float, float]:
+    """Compute R @ I @ R^T for a symmetric 3x3 inertia tensor."""
+    i_mat = (
+        (tensor.ixx, tensor.ixy, tensor.ixz),
+        (tensor.ixy, tensor.iyy, tensor.iyz),
+        (tensor.ixz, tensor.iyz, tensor.izz),
+    )
+    t_mat = [[sum(rot[r][k] * i_mat[k][c] for k in range(3)) for c in range(3)] for r in range(3)]
+    out = [[sum(t_mat[r][k] * rot[c][k] for k in range(3)) for c in range(3)] for r in range(3)]
+    return out[0][0], out[1][1], out[2][2], out[0][1], out[0][2], out[1][2]
+
+
+def _transform_local_point(
+    point: Vector3,
+    origin: Transform,
+    rot: tuple[
+        tuple[float, float, float],
+        tuple[float, float, float],
+        tuple[float, float, float],
+    ],
+) -> Vector3:
+    """Transform a point from a part's local frame into the link frame."""
+    rx = rot[0][0] * point.x + rot[0][1] * point.y + rot[0][2] * point.z
+    ry = rot[1][0] * point.x + rot[1][1] * point.y + rot[1][2] * point.z
+    rz = rot[2][0] * point.x + rot[2][1] * point.y + rot[2][2] * point.z
+    return Vector3(
+        clean_float(origin.xyz.x + rx),
+        clean_float(origin.xyz.y + ry),
+        clean_float(origin.xyz.z + rz),
+    )
+
+
+def combine_inertias(
+    parts: Sequence[InertialPart], total_mass: float
+) -> tuple[Transform, InertiaTensor]:
+    """Combine multiple geometry mass-property parts into a single link inertial.
+
+    Assumes uniform density across all parts: each part receives mass proportional
+    to its volume, the combined Center of Gravity (CoG) is the volume-weighted
+    centroid in the link frame, and each part's inertia tensor is rotated into the
+    link frame and shifted to the combined CoG via the parallel-axis theorem.
+
+    Single-part links preserve the part's ``origin.rpy`` and local tensor frame
+    for full backward compatibility.
+    """
+    if not parts:
+        return Transform.identity(), _get_stability_fallback()
+
+    if len(parts) == 1:
+        part = parts[0]
+        rot = rpy_to_rotation_matrix(part.origin.rpy.x, part.origin.rpy.y, part.origin.rpy.z)
+        world_com = _transform_local_point(part.local_com, part.origin, rot)
+        origin = Transform(xyz=world_com, rpy=part.origin.rpy)
+        if total_mass < MIN_MASS_STABILITY_THRESHOLD:
+            return origin, _get_stability_fallback()
+        return origin, _scale_inertia_tensor(part.unit_inertia, total_mass)
+
+    total_volume = sum(p.volume for p in parts if p.volume > 0.0)
+    use_equal_weights = total_volume <= DEGENERATE_VOL_THRESHOLD
+
+    part_masses: list[float] = []
+    world_coms: list[Vector3] = []
+    rots = []
+
+    for part in parts:
+        weight = (1.0 / len(parts)) if use_equal_weights else (max(part.volume, 0.0) / total_volume)
+        part_masses.append(total_mass * weight)
+        rot = rpy_to_rotation_matrix(part.origin.rpy.x, part.origin.rpy.y, part.origin.rpy.z)
+        rots.append(rot)
+        world_coms.append(_transform_local_point(part.local_com, part.origin, rot))
+
+    if total_mass < MIN_MASS_STABILITY_THRESHOLD:
+        weights = [
+            (1.0 / len(parts)) if use_equal_weights else (max(p.volume, 0.0) / total_volume)
+            for p in parts
+        ]
+        cog = Vector3(
+            clean_float(sum(w * c.x for w, c in zip(weights, world_coms, strict=True))),
+            clean_float(sum(w * c.y for w, c in zip(weights, world_coms, strict=True))),
+            clean_float(sum(w * c.z for w, c in zip(weights, world_coms, strict=True))),
+        )
+        return Transform(xyz=cog), _get_stability_fallback()
+
+    cog = Vector3(
+        clean_float(
+            sum(m * c.x for m, c in zip(part_masses, world_coms, strict=True)) / total_mass
+        ),
+        clean_float(
+            sum(m * c.y for m, c in zip(part_masses, world_coms, strict=True)) / total_mass
+        ),
+        clean_float(
+            sum(m * c.z for m, c in zip(part_masses, world_coms, strict=True)) / total_mass
+        ),
+    )
+
+    ixx = iyy = izz = 0.0
+    ixy = ixz = iyz = 0.0
+
+    for part, m_i, com_i, rot in zip(parts, part_masses, world_coms, rots, strict=True):
+        if m_i <= 0.0:
+            continue
+        r_ixx, r_iyy, r_izz, r_ixy, r_ixz, r_iyz = _rotate_inertia_tensor(part.unit_inertia, rot)
+        dx = com_i.x - cog.x
+        dy = com_i.y - cog.y
+        dz = com_i.z - cog.z
+
+        ixx += m_i * (r_ixx + dy * dy + dz * dz)
+        iyy += m_i * (r_iyy + dx * dx + dz * dz)
+        izz += m_i * (r_izz + dx * dx + dy * dy)
+        ixy += m_i * (r_ixy - dx * dy)
+        ixz += m_i * (r_ixz - dx * dz)
+        iyz += m_i * (r_iyz - dy * dz)
+
+    combined_tensor = InertiaTensor(
+        ixx=max(clean_float(ixx), MIN_INERTIA_STABILITY_VALUE),
+        ixy=clean_float(ixy),
+        ixz=clean_float(ixz),
+        iyy=max(clean_float(iyy), MIN_INERTIA_STABILITY_VALUE),
+        iyz=clean_float(iyz),
+        izz=max(clean_float(izz), MIN_INERTIA_STABILITY_VALUE),
+    )
+    return Transform(xyz=cog), combined_tensor

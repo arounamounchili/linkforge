@@ -71,6 +71,34 @@ def normalize_vector(x: float, y: float, z: float) -> tuple[float, float, float]
     return (x / magnitude, y / magnitude, z / magnitude)
 
 
+def rpy_to_rotation_matrix(
+    roll: float, pitch: float, yaw: float
+) -> tuple[
+    tuple[float, float, float],
+    tuple[float, float, float],
+    tuple[float, float, float],
+]:
+    """Convert URDF RPY (extrinsic XYZ / intrinsic ZYX) Euler angles to a 3x3 rotation matrix.
+
+    Args:
+        roll: Rotation around X-axis in radians.
+        pitch: Rotation around Y-axis in radians.
+        yaw: Rotation around Z-axis in radians.
+
+    Returns:
+        3x3 rotation matrix as a tuple of 3 row tuples.
+    """
+    cr, sr = math.cos(roll), math.sin(roll)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+
+    return (
+        (cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr),
+        (sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr),
+        (-sp, cp * sr, cp * cr),
+    )
+
+
 def format_vector(x: float, y: float, z: float, precision: int = 6) -> str:
     """Format 3D vector with reasonable precision.
 
