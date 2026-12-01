@@ -127,6 +127,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "Numero7-Mojeangering",
+      "name": "Valentin ISOARD",
+      "avatar_url": "https://avatars.githubusercontent.com/u/46758135?v=4",
+      "profile": "https://github.com/Numero7-Mojeangering",
+      "contributions": [
+        "bug"
+      ]
     }
   ],
   "contributorsPerLine": 7,
