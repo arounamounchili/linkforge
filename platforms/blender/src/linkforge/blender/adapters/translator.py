@@ -192,7 +192,19 @@ class LinkTranslator:
 
         if not is_massless and lp is not None:
             if lp.use_auto_inertia:
-                active_lb.mass(lp.mass)
+                from ..logic.inertia_calculator import compute_link_inertial
+
+                computed = compute_link_inertial(obj, lp.mass, depsgraph=depsgraph)
+                if computed is not None:
+                    inertial_origin, computed_inertia = computed
+                    active_lb.mass(
+                        lp.mass,
+                        origin_xyz=inertial_origin.xyz.to_tuple(),
+                        origin_rpy=inertial_origin.rpy.to_tuple(),
+                        inertia=computed_inertia,
+                    )
+                else:
+                    active_lb.mass(lp.mass)
             else:
                 inertia = InertiaTensor(
                     ixx=props.inertia_ixx,

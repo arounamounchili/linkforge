@@ -125,7 +125,7 @@ def update_inertia_viz(_self: PropertyGroup, _context: Context) -> None:
 
 
 def update_auto_inertia_toggle(self: PropertyGroup, _context: Context) -> None:
-    """Enable visualization when switching to manual inertia."""
+    """Populate manual fields from geometry and enable visualization when switching to manual."""
     if not hasattr(self, "use_auto_inertia"):
         return
 
@@ -133,7 +133,12 @@ def update_auto_inertia_toggle(self: PropertyGroup, _context: Context) -> None:
     clear_stats_cache()
 
     if not getattr(self, "use_auto_inertia", True):
-        # User switched to Manual Mode -> Ensure handler is running
+        # User switched to Manual Mode -> Pre-fill from geometry if mass > 0, then show gizmo
+        if self.id_data is not None:
+            from ..logic.inertia_calculator import populate_link_inertia_properties
+
+            populate_link_inertia_properties(self.id_data, default_mass_if_zero=None)
+
         from ..visualization.inertia_gizmos import ensure_inertia_handler
 
         ensure_inertia_handler()
