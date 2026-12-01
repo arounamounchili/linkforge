@@ -79,6 +79,7 @@ class TestPhysicsInertiaIntegration:
         """Verify issue #337: 4 symmetric collisions combine CoG and inertia properly."""
         import pytest
         from linkforge.blender.adapters.blender_to_core import scene_to_robot
+        from linkforge.blender.adapters.context import BlenderContext
 
         scene = bpy.context.scene
         lf_scene = safe_get_linkforge_scene(scene)
@@ -121,7 +122,7 @@ class TestPhysicsInertiaIntegration:
         assert lf.inertia_izz == pytest.approx(379.1667, rel=1e-3)
 
         # 2. Export (with use_auto_inertia=True) matches the button calculation
-        robot, _ = scene_to_robot(scene)
+        robot, _ = scene_to_robot(BlenderContext(bpy))
         exported_link = robot.get_link("base_link")
         assert exported_link is not None and exported_link.inertial is not None
         assert exported_link.inertial.origin.xyz.to_tuple() == pytest.approx(
