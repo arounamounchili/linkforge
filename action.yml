@@ -86,14 +86,22 @@ runs:
       env:
         LF_VERSION: ${{ inputs.version }}
         LF_ACTION_PATH: ${{ github.action_path }}
+        LF_PYTHON_VERSION: ${{ inputs.python-version }}
       run: |
         set -euo pipefail
+        VENV_DIR="$RUNNER_TEMP/linkforge-venv"
+        uv venv --clear "$VENV_DIR" --python "$LF_PYTHON_VERSION"
         if [ "$LF_VERSION" = "local" ]; then
-          uv pip install --system "$LF_ACTION_PATH/core"
+          uv pip install --python "$VENV_DIR" "$LF_ACTION_PATH/core"
         elif [ "$LF_VERSION" = "latest" ]; then
-          uv pip install --system linkforge-core
+          uv pip install --python "$VENV_DIR" linkforge-core
         else
-          uv pip install --system "linkforge-core==${LF_VERSION}"
+          uv pip install --python "$VENV_DIR" "linkforge-core==${LF_VERSION}"
+        fi
+        if [ -d "$VENV_DIR/bin" ]; then
+          echo "$VENV_DIR/bin" >> "$GITHUB_PATH"
+        else
+          echo "$VENV_DIR/Scripts" >> "$GITHUB_PATH"
         fi
 
     - name: Run LinkForge CLI
@@ -112,7 +120,7 @@ runs:
         LF_CHECK_DIFF: ${{ inputs.check-diff }}
         LF_SUMMARY: ${{ inputs.summary }}
       run: |
-        python3 - <<'PY'
+        python - <<'PY'
         import glob
         import json
         import os
