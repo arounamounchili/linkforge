@@ -187,7 +187,22 @@ builder.link("camera_link", parent="base_link") \
 
 ### Headless Use in CI / ML Pipelines
 
-`linkforge-core` has zero GUI dependencies, making it ideal for headless environments:
+`linkforge-core` has zero GUI dependencies and ships a built-in `linkforge` CLI for headless CI/CD pipelines (no custom wrapper script or ROS installation required):
+
+```bash
+pip install linkforge-core
+
+# Validate URDF/XACRO (with optional SRDF cross-layer checks and mesh path verification)
+linkforge validate robot.xacro --srdf robot.srdf --package-path . --check-meshes --strict
+
+# Compile XACRO deterministically or detect stale committed URDFs in CI
+linkforge export robot.xacro -o robot.urdf --check-diff
+
+# Inspect links, joints, DOF, and total mass (text or --format json)
+linkforge inspect robot.urdf
+```
+
+You can also invoke the validation engine directly from Python:
 
 ```python
 # ci_validate.py: run in any CI/CD pipeline or HPC cluster
@@ -203,12 +218,6 @@ if not result.is_valid:
     sys.exit(1)
 
 print("✓ Robot model validated successfully.")
-```
-
-```bash
-# In your CI pipeline:
-pip install linkforge-core
-python ci_validate.py
 ```
 
 ## Resources & Documentation

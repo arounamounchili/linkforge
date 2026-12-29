@@ -1,0 +1,219 @@
+name: "LinkForge Robot Validator"
+description: "Validate and compile URDF/XACRO/SRDF robot descriptions headlessly with linkforge-core (no ROS required)."
+author: "LinkForge Contributors"
+
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  files:
+    description: "Space- or newline-separated URDF/XACRO file path(s) or glob pattern(s)."
+    required: true
+  srdf:
+    description: "Optional SRDF file path for cross-layer semantic validation (used when validating a single file)."
+    required: false
+    default: ""
+  xacro-args:
+    description: "Space- or newline-separated XACRO $(arg) substitutions (KEY=VALUE or KEY:=VALUE)."
+    required: false
+    default: ""
+  package-paths:
+    description: "Space- or newline-separated additional directories for package:// URI resolution."
+    required: false
+    default: ""
+  strict:
+    description: "Treat validation warnings as errors (true/false)."
+    required: false
+    default: "false"
+  check-meshes:
+    description: "Verify referenced mesh files exist on disk (true/false)."
+    required: false
+    default: "false"
+  checks:
+    description: "Optional space- or comma-separated subset of validation checks to run."
+    required: false
+    default: ""
+  skip:
+    description: "Optional space- or comma-separated validation checks to skip."
+    required: false
+    default: ""
+  export-output:
+    description: "Optional output file path to export/compile the robot description (single input file)."
+    required: false
+    default: ""
+  check-diff:
+    description: "When export-output is set, fail if the file differs from generated output instead of overwriting (true/false)."
+    required: false
+    default: "false"
+  summary:
+    description: "Append Markdown validation summary table to $GITHUB_STEP_SUMMARY (true/false)."
+    required: false
+    default: "true"
+  version:
+    description: "linkforge-core version to install from PyPI (e.g. '1.7.0'), 'latest', or 'local' (uses this action repo's core/)."
+    required: false
+    default: "latest"
+  python-version:
+    description: "Python version to use for running linkforge-core."
+    required: false
+    default: "3.12"
+
+outputs:
+  valid:
+    description: "Whether all validated robot descriptions passed ('true' or 'false')."
+    value: ${{ steps.run.outputs.valid }}
+  error-count:
+    description: "Total number of validation errors across all checked files."
+    value: ${{ steps.run.outputs.error-count }}
+  warning-count:
+    description: "Total number of validation warnings across all checked files."
+    value: ${{ steps.run.outputs.warning-count }}
+  output-path:
+    description: "Path written (or checked) when export-output is provided."
+    value: ${{ steps.run.outputs.output-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python with uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install linkforge-core
+      shell: bash
+      env:
+        LF_VERSION: ${{ inputs.version }}
+        LF_ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        if [ "$LF_VERSION" = "local" ]; then
+          uv pip install --system "$LF_ACTION_PATH/core"
+        elif [ "$LF_VERSION" = "latest" ]; then
+          uv pip install --system linkforge-core
+        else
+          uv pip install --system "linkforge-core==${LF_VERSION}"
+        fi
+
+    - name: Run LinkForge CLI
+      id: run
+      shell: bash
+      env:
+        LF_FILES: ${{ inputs.files }}
+        LF_SRDF: ${{ inputs.srdf }}
+        LF_XACRO_ARGS: ${{ inputs.xacro-args }}
+        LF_PACKAGE_PATHS: ${{ inputs.package-paths }}
+        LF_STRICT: ${{ inputs.strict }}
+        LF_CHECK_MESHES: ${{ inputs.check-meshes }}
+        LF_CHECKS: ${{ inputs.checks }}
+        LF_SKIP: ${{ inputs.skip }}
+        LF_EXPORT_OUTPUT: ${{ inputs.export-output }}
+        LF_CHECK_DIFF: ${{ inputs.check-diff }}
+        LF_SUMMARY: ${{ inputs.summary }}
+      run: |
+        python3 - <<'PY'
+        import glob
+        import json
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        def split_items(raw: str, *, allow_commas: bool = False) -> list[str]:
+            if allow_commas:
+                raw = raw.replace(",", " ")
+            return [tok for tok in raw.split() if tok]
+
+        patterns = split_items(os.environ.get("LF_FILES", ""))
+        files: list[str] = []
+        for pat in patterns:
+            matches = sorted(glob.glob(pat, recursive=True))
+            files.extend(matches if matches else [pat])
+
+        if not files:
+            print("::error::No files matched 'files' input.")
+            sys.exit(2)
+
+        srdf = os.environ.get("LF_SRDF", "").strip()
+        xacro_args = split_items(os.environ.get("LF_XACRO_ARGS", ""))
+        package_paths = split_items(os.environ.get("LF_PACKAGE_PATHS", ""))
+        strict = os.environ.get("LF_STRICT", "false").lower() == "true"
+        check_meshes = os.environ.get("LF_CHECK_MESHES", "false").lower() == "true"
+        checks = split_items(os.environ.get("LF_CHECKS", ""), allow_commas=True)
+        skips = split_items(os.environ.get("LF_SKIP", ""), allow_commas=True)
+        export_output = os.environ.get("LF_EXPORT_OUTPUT", "").strip()
+        check_diff = os.environ.get("LF_CHECK_DIFF", "false").lower() == "true"
+        write_summary = os.environ.get("LF_SUMMARY", "true").lower() == "true"
+        summary_file = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+        github_output = os.environ.get("GITHUB_OUTPUT", "").strip()
+
+        if srdf and len(files) > 1:
+            print("::error::'srdf' input can only be used with a single input file.")
+            sys.exit(2)
+
+        if export_output and len(files) > 1:
+            print("::error::'export-output' input can only be used with a single input file.")
+            sys.exit(2)
+
+        common_args: list[str] = []
+        if srdf:
+            common_args.extend(["--srdf", srdf])
+        for arg in xacro_args:
+            common_args.extend(["--arg", arg])
+        for pkg_path in package_paths:
+            common_args.extend(["--package-path", pkg_path])
+
+        total_errors = 0
+        total_warnings = 0
+        all_valid = True
+
+        for f in files:
+            cmd_gh = ["linkforge", "validate", f, "--format", "github", *common_args]
+            cmd_json = ["linkforge", "validate", f, "--format", "json", *common_args]
+            for name in checks:
+                cmd_gh.extend(["--check", name])
+                cmd_json.extend(["--check", name])
+            for name in skips:
+                cmd_gh.extend(["--skip", name])
+                cmd_json.extend(["--skip", name])
+            if check_meshes:
+                cmd_gh.append("--check-meshes")
+                cmd_json.append("--check-meshes")
+            if strict:
+                cmd_gh.append("--strict")
+                cmd_json.append("--strict")
+            if write_summary and summary_file:
+                cmd_gh.extend(["--summary-file", summary_file])
+
+            proc_gh = subprocess.run(cmd_gh, text=True, check=False)
+            if proc_gh.returncode != 0:
+                all_valid = False
+
+            proc_json = subprocess.run(cmd_json, capture_output=True, text=True, check=False)
+            if proc_json.stdout.strip():
+                try:
+                    data = json.loads(proc_json.stdout)
+                    total_errors += int(data.get("error_count", 0))
+                    total_warnings += int(data.get("warning_count", 0))
+                except json.JSONDecodeError:
+                    all_valid = False
+
+        if export_output:
+            exp_cmd = ["linkforge", "export", files[0], "-o", export_output, *common_args]
+            if check_diff:
+                exp_cmd.append("--check-diff")
+            proc_exp = subprocess.run(exp_cmd, text=True, check=False)
+            if proc_exp.returncode != 0:
+                all_valid = False
+
+        if github_output:
+            with Path(github_output).open("a", encoding="utf-8") as fh:
+                fh.write(f"valid={'true' if all_valid else 'false'}\n")
+                fh.write(f"error-count={total_errors}\n")
+                fh.write(f"warning-count={total_warnings}\n")
+                fh.write(f"output-path={export_output}\n")
+
+        if not all_valid:
+            sys.exit(1)
+        PY

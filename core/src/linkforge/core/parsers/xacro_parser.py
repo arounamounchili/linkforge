@@ -1162,7 +1162,11 @@ class XacroResolver:
         """
         # Handle package:// URIs
         if filename.startswith("package:"):
-            return resolve_package_path(filename, self.start_dir or Path.cwd())
+            return resolve_package_path(
+                filename,
+                self.start_dir or Path.cwd(),
+                additional_search_paths=self.search_paths or None,
+            )
 
         # Handle absolute paths
         path = Path(filename)

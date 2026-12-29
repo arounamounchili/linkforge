@@ -83,6 +83,13 @@ Configure Gazebo physics plugins.
 Configure Xacro properties and mathematical expressions.
 :::
 
+:::{grid-item-card} CLI & GitHub Actions
+:link: cli_and_ci
+:link-type: doc
+
+Validate and compile robot descriptions headlessly in terminals and CI pipelines.
+:::
+
 ::::
 
 ```{toctree}
@@ -98,5 +105,6 @@ physics
 srdf
 gazebo
 xacro
+cli_and_ci
 troubleshooting
 ```

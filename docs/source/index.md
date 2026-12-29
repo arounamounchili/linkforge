@@ -115,6 +115,7 @@ Practical guides to help you achieve specific goals or solve problems.
 - [Adding Sensors](how_to/add_sensors)
 - [Control Dashboard](how_to/control_dashboard)
 - [MoveIt 2 Planning (SRDF)](how_to/srdf)
+- [CLI & GitHub Actions](how_to/cli_and_ci)
 :::
 
 :::{grid-item-card} Explanation

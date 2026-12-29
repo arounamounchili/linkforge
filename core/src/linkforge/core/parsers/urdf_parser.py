@@ -113,6 +113,7 @@ from ..models import (
     Vector3,
     Visual,
 )
+from ..validation.result import Severity, ValidationIssue
 from .xml_base import RobotXMLParser
 
 logger = get_logger(__name__)
@@ -139,6 +140,29 @@ class URDFParser(RobotXMLParser[Robot]):
             max_file_size=max_file_size,
             sandbox_root=sandbox_root,
             resource_resolver=resource_resolver,
+        )
+        self._parse_issues: list[ValidationIssue] = []
+
+    @property
+    def parse_issues(self) -> list[ValidationIssue]:
+        """Return validation issues recorded while skipping invalid elements in the last parse."""
+        return list(self._parse_issues)
+
+    def _record_skipped_element(self, kind: str, name: str | None, error: Exception) -> None:
+        """Log a skipped invalid element and record it as a blocking ValidationIssue."""
+        logger.warning(f"Skipping invalid {kind} '{name}': {error}")
+        code = getattr(error, "code", None)
+        if not isinstance(code, ValidationErrorCode):
+            code = ValidationErrorCode.INVALID_VALUE
+        self._parse_issues.append(
+            ValidationIssue(
+                severity=Severity.ERROR,
+                title=f"Invalid {kind}",
+                message=f"Skipped invalid {kind} '{name}': {error}",
+                affected_objects=[name] if name else [],
+                code=code,
+                suggestion=f"Fix the {kind} definition in the URDF source",
+            )
         )
 
     def _parse_link(
@@ -1022,6 +1046,7 @@ class URDFParser(RobotXMLParser[Robot]):
 
         """
         self._detect_xacro_file(root, filepath)
+        self._parse_issues = []
 
         default_name = filepath.stem if filepath else "unnamed_robot"
         kwargs: dict[str, Any] = {"name": root.get("name", default_name)}
@@ -1068,13 +1093,13 @@ class URDFParser(RobotXMLParser[Robot]):
                             link = self._parse_link(elem, materials, source_directory)
                             robot.add_link(link)
                         except (RobotModelError, ValueError) as e:
-                            logger.warning(f"Skipping invalid link '{elem.get('name')}': {e}")
+                            self._record_skipped_element("link", elem.get("name"), e)
 
                     elif tag == "joint":
                         try:
                             delayed_joints.append(self._parse_joint(elem))
                         except (RobotModelError, ValueError) as e:
-                            logger.warning(f"Skipping invalid joint '{elem.get('name')}': {e}")
+                            self._record_skipped_element("joint", elem.get("name"), e)
 
                     elif tag == "transmission":
                         try:
@@ -1082,9 +1107,7 @@ class URDFParser(RobotXMLParser[Robot]):
                             if trans:
                                 delayed_transmissions.append(trans)
                         except (RobotModelError, ValueError) as e:
-                            logger.warning(
-                                f"Skipping invalid transmission '{elem.get('name')}': {e}"
-                            )
+                            self._record_skipped_element("transmission", elem.get("name"), e)
 
                     elif tag == "ros2_control":
                         try:
@@ -1092,9 +1115,7 @@ class URDFParser(RobotXMLParser[Robot]):
                             if ros2_ctrl:
                                 delayed_ros2_controls.append(ros2_ctrl)
                         except (RobotModelError, ValueError) as e:
-                            logger.warning(
-                                f"Skipping invalid ros2_control '{elem.get('name')}': {e}"
-                            )
+                            self._record_skipped_element("ros2_control", elem.get("name"), e)
 
                     elif tag == "gazebo":
                         try:
@@ -1119,8 +1140,8 @@ class URDFParser(RobotXMLParser[Robot]):
                             gazebo_elem = self._parse_gazebo_element(elem)
                             delayed_gazebo_elements.append((gazebo_elem, physics_data))
                         except (RobotModelError, ValueError) as e:
-                            logger.warning(
-                                f"Skipping invalid gazebo element '{elem.get('name') or elem.get('reference')}': {e}"
+                            self._record_skipped_element(
+                                "gazebo element", elem.get("name") or elem.get("reference"), e
                             )
 
                     else:
@@ -1141,25 +1162,25 @@ class URDFParser(RobotXMLParser[Robot]):
             try:
                 robot.add_joint(joint)
             except (RobotModelError, ValueError) as e:
-                logger.warning(f"Skipping invalid joint '{joint.name}': {e}")
+                self._record_skipped_element("joint", joint.name, e)
 
         for trans in delayed_transmissions:
             try:
                 robot.add_transmission(trans)
             except (RobotModelError, ValueError) as e:
-                logger.warning(f"Skipping invalid transmission '{trans.name}': {e}")
+                self._record_skipped_element("transmission", trans.name, e)
 
         for ros2_ctrl in delayed_ros2_controls:
             try:
                 robot.add_ros2_control(ros2_ctrl)
             except (RobotModelError, ValueError) as e:
-                logger.warning(f"Skipping invalid ros2_control '{ros2_ctrl.name}': {e}")
+                self._record_skipped_element("ros2_control", ros2_ctrl.name, e)
 
         for sensor in delayed_sensors:
             try:
                 robot.add_sensor(sensor)
             except (RobotModelError, ValueError) as e:
-                logger.warning(f"Skipping invalid sensor '{sensor.name}': {e}")
+                self._record_skipped_element("sensor", sensor.name, e)
 
         for gazebo_elem, physics_data in delayed_gazebo_elements:
             try:
@@ -1185,7 +1206,7 @@ class URDFParser(RobotXMLParser[Robot]):
                 ):
                     robot.add_gazebo_element(gazebo_elem)
             except (RobotModelError, ValueError) as e:
-                logger.warning(f"Skipping invalid gazebo element '{gazebo_elem.reference}': {e}")
+                self._record_skipped_element("gazebo element", gazebo_elem.reference, e)
 
         if delayed_extra_elements:
             robot.extra_elements = tuple(delayed_extra_elements)
