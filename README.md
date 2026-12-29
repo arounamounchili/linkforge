@@ -99,6 +99,26 @@ urdf_xml = base_builder.export_urdf()
 srdf_xml = base_builder.export_srdf()
 ```
 
+### CLI & GitHub Actions
+
+Validate and compile robot descriptions in any terminal or CI pipeline without installing ROS:
+
+```bash
+linkforge validate robot.xacro --srdf robot.srdf --package-path . --check-meshes --strict
+linkforge export robot.xacro -o robot.urdf --check-diff
+linkforge inspect robot.urdf
+```
+
+```yaml
+# .github/workflows/robot-ci.yml
+- uses: arounamounchili/linkforge@v1.7.0
+  with:
+    files: "urdf/robot.xacro"
+    srdf: "config/robot.srdf"
+    check-meshes: "true"
+    strict: "true"
+```
+
 ### Blender Visual Designer (Full Platform)
 
 Design robots visually in Blender - all physics validation and export pipelines are backed by the same `linkforge-core` engine. See the **[Installation](#installation)** section below to set it up.
@@ -115,7 +135,7 @@ Design robots visually in Blender - all physics validation and export pipelines 
 | **Validation** | ✅ Pro | Kinematic linter catches topology errors, disconnected links, non-physical inertias |
 | **Fidelity** | ✅ Pro | **Round-Trip Precision** for concrete URDF & SRDF (preserves geometry, limits, and vendor tags) |
 | **Formats** | ✅ Full | URDF 1.0 (lossless round-trip), XACRO (evaluated & compiled), **SRDF (MoveIt 2)**, Meshes (`OBJ`, `STL`, `GLB`) |
-| **Headless** | ✅ Full | Zero-dependency `linkforge-core` runs in CI/CD, HPC clusters, RL training loops |
+| **Headless** | ✅ Full | Lightweight pure-Python `linkforge-core` (only PyYAML) with built-in CLI & GitHub Action for CI/CD, HPC clusters, and RL training loops |
 | **Composition** | ✅ Full | Modular assembly via `attach()` with automatic prefix-based namespace resolution |
 | **Physics** | ✅ Full | Scientifically accurate inertia tensor calculation for primitives and arbitrary meshes |
 
@@ -176,6 +196,7 @@ just develop  # Links workspace into Blender for live development
 ## Documentation
 
 - **[User Guide](https://linkforge.readthedocs.io/en/latest/tutorials/index.html)** - Tutorials and getting started.
+- **[CLI & GitHub Actions](https://linkforge.readthedocs.io/en/latest/how_to/cli_and_ci.html)** - Headless validation, export, and CI workflows.
 - **[API Reference](https://linkforge.readthedocs.io/en/latest/reference/api/index.html)** - Technical reference for `linkforge-core`.
 - **[Architecture Guide](https://linkforge.readthedocs.io/en/latest/explanation/ARCHITECTURE.html)** - System design, Hexagonal Core, and data flow.
 - **[Example Robots](examples/)** - Sample URDF and XACRO files for testing imports.

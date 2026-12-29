@@ -202,6 +202,18 @@ linkforge export robot.xacro -o robot.urdf --check-diff
 linkforge inspect robot.urdf
 ```
 
+Or run directly in GitHub Actions with inline PR annotations and a Job Summary:
+
+```yaml
+- uses: arounamounchili/linkforge@v1.7.0
+  with:
+    files: "urdf/robot.xacro"
+    srdf: "config/robot.srdf"
+    package-paths: "."
+    check-meshes: "true"
+    strict: "true"
+```
+
 You can also invoke the validation engine directly from Python:
 
 ```python
@@ -214,7 +226,8 @@ result = validate_robot(robot)
 
 if not result.is_valid:
     for issue in result.errors:
-        print(f"ERROR: [{issue.code.name}] {issue.message}")
+        code = issue.code.name if issue.code else "ERROR"
+        print(f"ERROR: [{code}] {issue.message}")
     sys.exit(1)
 
 print("✓ Robot model validated successfully.")
