@@ -81,16 +81,19 @@ from .exceptions import (
 
 # Generators and Functional I/O
 from .generators import (
+    MJCFGenerator,
     RobotXMLGenerator,
     SRDFGenerator,
     URDFGenerator,
     XACROGenerator,
 )
 from .io import (
+    read_mjcf,
     read_srdf,
     read_urdf,
     read_xacro,
     validate_robot,
+    write_mjcf,
     write_srdf,
     write_urdf,
     write_xacro,
@@ -157,6 +160,7 @@ from .models import (
 
 # Parsers and Resolvers
 from .parsers import (
+    MJCFParser,
     RobotXMLParser,
     SRDFParser,
     URDFParser,
@@ -195,6 +199,8 @@ __all__ = [
     "write_xacro",
     "read_srdf",
     "write_srdf",
+    "read_mjcf",
+    "write_mjcf",
     "validate_robot",
     # Core Models
     "Robot",
@@ -258,12 +264,14 @@ __all__ = [
     "URDFParser",
     "XACROParser",
     "SRDFParser",
+    "MJCFParser",
     "RobotXMLParser",
     "XacroResolver",
     "clear_xacro_cache",
     "URDFGenerator",
     "XACROGenerator",
     "SRDFGenerator",
+    "MJCFGenerator",
     "RobotXMLGenerator",
     "RobotParser",
     "RobotGenerator",

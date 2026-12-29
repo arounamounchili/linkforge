@@ -1052,6 +1052,28 @@ class Robot:
         generator = SRDFGenerator(pretty_print=pretty_print)
         return generator.generate(self, validate=validate)
 
+    def export_mjcf(
+        self,
+        validate: bool = True,
+        pretty_print: bool = True,
+        **kwargs: Any,
+    ) -> str:
+        """Export the assembled robot to MuJoCo XML (MJCF).
+
+        Args:
+            validate: Whether to run full kinematic validation (default: True).
+            pretty_print: Whether to indent the XML (default: True).
+            **kwargs: Optional keyword arguments forwarded to :class:`MJCFGenerator`
+                (e.g. ``floating_base``, ``include_actuators``, ``include_sensors``, ``meshdir``).
+
+        Returns:
+            MJCF XML string.
+        """
+        from ..generators.mjcf_generator import MJCFGenerator
+
+        generator = MJCFGenerator(pretty_print=pretty_print, **kwargs)
+        return generator.generate(self, validate=validate)
+
     def __str__(self) -> str:
         """Return a lightweight human-readable summary of the robot."""
         return f"Robot(name={self.name}, links={len(self.links)}, joints={len(self.joints)}, dof={self.degrees_of_freedom})"

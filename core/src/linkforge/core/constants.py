@@ -291,11 +291,19 @@ XACRO_DEFAULT_PARAMS: Final[str] = "name parent xyz rpy"
 FORMAT_URDF: Final[str] = "URDF"
 FORMAT_XACRO: Final[str] = "XACRO"
 FORMAT_SRDF: Final[str] = "SRDF"
+FORMAT_MJCF: Final[str] = "MJCF"
 
 EXT_URDF: Final[str] = ".urdf"
 EXT_XACRO: Final[str] = ".xacro"
 EXT_SRDF: Final[str] = ".srdf"
+EXT_MJCF: Final[str] = ".xml"
 EXT_URDF_XACRO: Final[str] = ".urdf.xacro"
+
+# MJCF Defaults
+MJCF_DEFAULT_VISUAL_CLASS: Final[str] = "visual"
+MJCF_DEFAULT_COLLISION_CLASS: Final[str] = "collision"
+MJCF_DEFAULT_POSITION_KP: Final[float] = 100.0
+MJCF_DEFAULT_VELOCITY_KV: Final[float] = 10.0
 
 # ROS2 Control Defaults
 ROS2_CONTROL_DEFAULT_NAME: Final[str] = "GazeboSimSystem"
@@ -326,3 +334,11 @@ COMMENT_ENABLED_COLLISIONS: Final[str] = " Enabled Collisions "
 COMMENT_DISABLED_DEFAULT_COLLISIONS: Final[str] = " Disabled Default Collisions "
 COMMENT_COLLISION_SPHERES: Final[str] = " Collision Spheres "
 COMMENT_JOINT_PROPERTIES: Final[str] = " Joint Properties "
+COMMENT_DEFAULTS: Final[str] = " Defaults "
+COMMENT_ASSETS: Final[str] = " Assets "
+COMMENT_WORLDBODY: Final[str] = " Worldbody "
+COMMENT_CONTACT: Final[str] = " Contact Exclusions "
+COMMENT_EQUALITY: Final[str] = " Equality Constraints "
+COMMENT_TENDONS: Final[str] = " Tendons "
+COMMENT_ACTUATORS: Final[str] = " Actuators "
+COMMENT_KEYFRAMES: Final[str] = " Keyframes "

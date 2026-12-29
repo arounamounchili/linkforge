@@ -1,6 +1,6 @@
 # Parsers
 
-URDF, XACRO, and SRDF parsers for converting files into Python objects.
+URDF, XACRO, SRDF, and MJCF parsers for converting files into Python objects.
 
 ## URDF Parser
 
@@ -64,6 +64,22 @@ two arms) without re-reading or re-parsing any files.
 The SRDF parser is documented with the rest of the SRDF layer (models, parser, generator)
 on the dedicated [SRDF reference page](srdf.md).
 
+## MJCF Parser
+
+### MJCFParser Class
+
+The `MJCFParser` imports MuJoCo XML (MJCF) files into LinkForge IR, supporting
+`<compiler>` directives, recursive `<default>` inheritance, all MuJoCo orientation
+conventions, `<asset>` meshes/materials, `<equality>` mimics, `<contact><exclude>`,
+`<actuator>`, `<sensor>`, and `<keyframe>` poses.
+
+```{eval-rst}
+.. autoclass:: linkforge.core.MJCFParser
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
 ## Usage Examples
 
 ### Parse XACRO File
@@ -110,6 +126,17 @@ urdf_content = """<?xml version="1.0"?>
 </robot>"""
 
 robot = URDFParser().parse_string(urdf_content)
+```
+
+### Parse MJCF File
+
+```python
+from linkforge.core import MJCFParser, read_mjcf
+from pathlib import Path
+
+robot = MJCFParser().parse(Path("my_robot.xml"))
+# Or via the functional shortcut (accepts Path, str path, or raw XML string):
+robot = read_mjcf("my_robot.xml")
 ```
 
 ### Robustness & Security
