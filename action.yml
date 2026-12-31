@@ -1,6 +1,6 @@
 name: "LinkForge Robot Validator"
 description: "Validate and compile URDF/XACRO/SRDF robot descriptions headlessly with linkforge-core (no ROS required)."
-author: "LinkForge Contributors"
+author: "Arouna Patouossa Mounchili"
 
 branding:
   icon: "check-circle"
