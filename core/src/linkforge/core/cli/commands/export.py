@@ -192,13 +192,17 @@ def run(args: argparse.Namespace) -> int:
             print(f"Up to date: {output_path}")
             return EXIT_OK
 
-        diff = difflib.unified_diff(
-            existing.splitlines(keepends=True),
-            content.splitlines(keepends=True),
-            fromfile=str(output_path),
-            tofile=f"{source} (generated {target_format})",
+        diff_text = "".join(
+            difflib.unified_diff(
+                existing.splitlines(keepends=True),
+                content.splitlines(keepends=True),
+                fromfile=str(output_path),
+                tofile=f"{source} (generated {target_format})",
+            )
         )
-        sys.stderr.writelines(diff)
+        sys.stderr.write(diff_text)
+        if diff_text and not diff_text.endswith("\n"):
+            sys.stderr.write("\n")
         print(f"Drift detected: '{output_path}' differs from generated output.", file=sys.stderr)
         return EXIT_VALIDATION_ERROR
 

@@ -150,8 +150,18 @@ def test_export_xacro_to_urdf_and_check_diff(
         == EXIT_VALIDATION_ERROR
     )
     err = capsys.readouterr().err
-    assert "Drift detected" in err
+    assert "\nDrift detected:" in err
     assert "<!-- drift -->" in err
+
+    # Also ensure diff ending with a newline doesn't add an extra blank line
+    out_urdf.write_text("<!-- top drift -->\n" + original, encoding="utf-8")
+    assert (
+        main(["export", str(xacro_path), "-o", str(out_urdf), "--check-diff"])
+        == EXIT_VALIDATION_ERROR
+    )
+    err_top = capsys.readouterr().err
+    assert "\nDrift detected:" in err_top
+    assert "\n\nDrift detected:" not in err_top
 
 
 def test_export_stdout_and_check_diff_validation(
