@@ -48,6 +48,16 @@ independently or composed into a full validation pipeline.
    :show-inheritance:
 ```
 
+## Opt-in Checks
+
+These checks are intentionally excluded from `RobotValidator.DEFAULT_CHECKS` (for example, when validating synthetic in-memory models without filesystem assets), and can be enabled explicitly in custom pipelines or via CLI flags (e.g. `linkforge validate --check-meshes`).
+
+```{eval-rst}
+.. autoclass:: linkforge.core.validation.MeshPathCheck
+   :members:
+   :show-inheritance:
+```
+
 ---
 
 ## Usage Examples

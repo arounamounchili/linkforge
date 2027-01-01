@@ -15,9 +15,11 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .._utils.math_utils import is_positive_semi_definite_3x3, symmetric_matrix_eigenvalues_3x3
+from ..base import FileSystemResolver, IResourceResolver
 from ..constants import (
     EPSILON,
     FLOAT32_PRECISION_TOLERANCE,
@@ -837,6 +839,62 @@ class SemanticConsistencyCheck(ValidationCheck):
                         )
 
 
+class MeshPathCheck(ValidationCheck):
+    """Opt-in check verifying that referenced mesh resources exist on disk.
+
+    Intended for CLI/CI validation where assets are expected to be present on
+    the filesystem. Intentionally excluded from ``RobotValidator.DEFAULT_CHECKS``
+    so in-memory or synthetic models without real asset files remain valid.
+    """
+
+    def __init__(
+        self,
+        resource_resolver: IResourceResolver | None = None,
+        base_dir: Path | None = None,
+    ) -> None:
+        """Initialize mesh path check.
+
+        Args:
+            resource_resolver: Optional resolver for ``package://``, ``file://``,
+                and relative paths. Falls back to the robot's resolver or a
+                default :class:`FileSystemResolver`.
+            base_dir: Optional directory used to resolve relative mesh paths.
+        """
+        self._resource_resolver = resource_resolver
+        self._base_dir = base_dir
+
+    def run(self, robot: Robot, result: ValidationResult) -> None:
+        """Check that every mesh resource referenced by visuals/collisions exists."""
+        from ..models.geometry import Mesh
+
+        resolver = self._resource_resolver or robot.resource_resolver or FileSystemResolver()
+
+        for link in robot.links:
+            geometries: list[tuple[str, Any]] = [("visual", v.geometry) for v in link.visuals] + [
+                ("collision", c.geometry) for c in link.collisions
+            ]
+
+            for kind, geometry in geometries:
+                if not isinstance(geometry, Mesh):
+                    continue
+                resource = geometry.resource
+                try:
+                    resolver.resolve(resource, relative_to=self._base_dir)
+                except (FileNotFoundError, OSError, ValueError) as e:
+                    result.add_error(
+                        title="Missing mesh file",
+                        message=(
+                            f"Link '{link.name}' {kind} mesh '{resource}' could not be resolved: {e}"
+                        ),
+                        affected_objects=[link.name],
+                        code=ValidationErrorCode.NOT_FOUND,
+                        suggestion=(
+                            "Verify the mesh path exists or pass the package directory with "
+                            "--package-path / ROS_PACKAGE_PATH"
+                        ),
+                    )
+
+
 __all__ = [
     "ValidationCheck",
     "HasLinksCheck",
@@ -845,6 +903,7 @@ __all__ = [
     "TreeStructureCheck",
     "MassPropertiesCheck",
     "GeometryCheck",
+    "MeshPathCheck",
     "Ros2ControlCheck",
     "MimicChainCheck",
     "SemanticCheck",

@@ -79,6 +79,14 @@ jobs:
       - name: Run Core & Logic Tests
         run: just test-core test-unit-blender
 
+      - name: Validate Example Robots with LinkForge Action
+        if: matrix.python-version == '3.12'
+        uses: ./
+        with:
+          files: "examples/urdf/*.urdf examples/xacro/diff_drive_robot.xacro"
+          version: "local"
+          python-version: "3.12"
+
       - name: Setup Blender
         id: setup-blender
         uses: ./.github/actions/setup-blender

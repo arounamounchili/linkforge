@@ -37,6 +37,9 @@ dependencies = [
     "pyyaml>=6.0.3",
 ]
 
+[project.scripts]
+linkforge = "linkforge.core.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/arounamounchili/linkforge"
 Documentation = "https://linkforge.readthedocs.io/"

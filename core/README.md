@@ -187,7 +187,34 @@ builder.link("camera_link", parent="base_link") \
 
 ### Headless Use in CI / ML Pipelines
 
-`linkforge-core` has zero GUI dependencies, making it ideal for headless environments:
+`linkforge-core` has zero GUI dependencies and ships a built-in `linkforge` CLI for headless CI/CD pipelines (no custom wrapper script or ROS installation required):
+
+```bash
+pip install linkforge-core
+
+# Validate URDF/XACRO (with optional SRDF cross-layer checks and mesh path verification)
+linkforge validate robot.xacro --srdf robot.srdf --package-path . --check-meshes --strict
+
+# Compile XACRO deterministically or detect stale committed URDFs in CI
+linkforge export robot.xacro -o robot.urdf --check-diff
+
+# Inspect links, joints, DOF, and total mass (text or --format json)
+linkforge inspect robot.urdf
+```
+
+Or run directly in GitHub Actions with inline PR annotations and a Job Summary:
+
+```yaml
+- uses: arounamounchili/linkforge@v1.7.0
+  with:
+    files: "urdf/robot.xacro"
+    srdf: "config/robot.srdf"
+    package-paths: "."
+    check-meshes: "true"
+    strict: "true"
+```
+
+You can also invoke the validation engine directly from Python:
 
 ```python
 # ci_validate.py: run in any CI/CD pipeline or HPC cluster
@@ -199,16 +226,11 @@ result = validate_robot(robot)
 
 if not result.is_valid:
     for issue in result.errors:
-        print(f"ERROR: [{issue.code.name}] {issue.message}")
+        code = issue.code.name if issue.code else "ERROR"
+        print(f"ERROR: [{code}] {issue.message}")
     sys.exit(1)
 
 print("✓ Robot model validated successfully.")
-```
-
-```bash
-# In your CI pipeline:
-pip install linkforge-core
-python ci_validate.py
 ```
 
 ## Resources & Documentation
