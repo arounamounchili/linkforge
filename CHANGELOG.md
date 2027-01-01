@@ -5,6 +5,13 @@ All notable changes to LinkForge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0](https://github.com/arounamounchili/linkforge/compare/v1.6.1...v1.7.0) (2027-01-01)
+
+
+### 🚀 Features
+
+* **core:** add headless CLI, opt-in MeshPathCheck, and GitHub Action ([aa4c114](https://github.com/arounamounchili/linkforge/commit/aa4c114b3544812d5d95e709893828d55880d53c))
+
 ## [1.6.1](https://github.com/arounamounchili/linkforge/compare/v1.6.0...v1.6.1) (2026-12-01)
 
 
