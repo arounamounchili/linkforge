@@ -1,4 +1,4 @@
-"""Base XML generator shared across URDF, XACRO, etc. Support for MJCF and SDF is planned."""
+"""Base XML generator shared across URDF, XACRO, SRDF, and MJCF. Support for SDF is planned."""
 
 from __future__ import annotations
 

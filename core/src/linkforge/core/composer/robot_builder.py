@@ -287,3 +287,23 @@ class RobotBuilder:
         if validate:
             self.build(validate=True)
         return self.robot.export_srdf(validate=validate, pretty_print=pretty_print)
+
+    def export_mjcf(
+        self,
+        validate: bool = True,
+        pretty_print: bool = True,
+        **kwargs: Any,
+    ) -> str:
+        """Generate the MuJoCo XML (MJCF) representation of the robot.
+
+        Args:
+            validate: Whether to run internal LinkForge validation.
+            pretty_print: Whether to format the XML with indentation.
+            **kwargs: Optional keyword arguments forwarded to :class:`MJCFGenerator`.
+
+        Returns:
+            An MJCF XML string.
+        """
+        if validate:
+            self.build(validate=True)
+        return self.robot.export_mjcf(validate=validate, pretty_print=pretty_print, **kwargs)

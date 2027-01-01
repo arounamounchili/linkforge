@@ -1,10 +1,12 @@
 from pathlib import Path
 
 from linkforge.core.io import (
+    read_mjcf,
     read_srdf,
     read_urdf,
     read_xacro,
     validate_robot,
+    write_mjcf,
     write_srdf,
     write_urdf,
     write_xacro,
@@ -176,3 +178,49 @@ def test_read_srdf_from_string_path(mocker, tmp_path):
     read_srdf(str(srdf_file), robot=robot)
 
     mock_parser.return_value.parse.assert_called_once()
+
+
+def test_read_mjcf_from_string(mocker):
+    """Verify read_mjcf delegates to MJCFParser.parse_string for raw XML."""
+    mock_parser = mocker.patch("linkforge.core.parsers.MJCFParser")
+    xml_content = "<mujoco model='test'><worldbody><body name='base'/></worldbody></mujoco>"
+
+    read_mjcf(xml_content)
+
+    mock_parser.return_value.parse_string.assert_called_once_with(xml_content)
+
+
+def test_read_mjcf_from_file_and_str_path(mocker, tmp_path):
+    """Verify read_mjcf delegates to MJCFParser.parse for Path and str paths."""
+    mock_parser = mocker.patch("linkforge.core.parsers.MJCFParser")
+    mjcf_file = tmp_path / "test.xml"
+    mjcf_file.write_text("<mujoco model='test'><worldbody/></mujoco>")
+
+    read_mjcf(mjcf_file)
+    read_mjcf(str(mjcf_file))
+
+    assert mock_parser.return_value.parse.call_count == 2
+    mock_parser.return_value.parse.assert_called_with(Path(mjcf_file))
+
+
+def test_read_mjcf_file_not_found(tmp_path):
+    """Verify read_mjcf raises FileNotFoundError when a path does not exist."""
+    import pytest
+
+    missing = tmp_path / "missing.xml"
+    with pytest.raises(FileNotFoundError):
+        read_mjcf(missing)
+    with pytest.raises(FileNotFoundError):
+        read_mjcf(str(missing))
+
+
+def test_write_mjcf(mocker, tmp_path):
+    """Verify write_mjcf delegates to MJCFGenerator with output_path and kwargs."""
+    mock_gen = mocker.patch("linkforge.core.generators.MJCFGenerator")
+    robot = Robot(name="test")
+    dest = tmp_path / "out.xml"
+
+    write_mjcf(robot, dest, floating_base=True)
+
+    mock_gen.assert_called_once_with(floating_base=True, output_path=dest)
+    mock_gen.return_value.write.assert_called_once_with(robot, dest)

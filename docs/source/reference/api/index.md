@@ -28,8 +28,8 @@ Platform-independent robot modeling and URDF/XACRO processing.
 
 - **Composer**: `RobotBuilder` and `LinkBuilder`: the programmatic robot building API
 - **Models**: Data structures (`Robot`, `Link`, `Joint`, `Sensor`, `SemanticRobotDescription`, etc.)
-- **Parsers**: URDF/XACRO/SRDF → Python objects
-- **Generators**: Python objects → URDF/XACRO/SRDF
+- **Parsers**: URDF/XACRO/SRDF/MJCF → Python objects
+- **Generators**: Python objects → URDF/XACRO/SRDF/MJCF
 - **Physics**: Inertia calculations
 - **Validation**: Modular check registry and security
 - **Graph**: Kinematic tree utilities

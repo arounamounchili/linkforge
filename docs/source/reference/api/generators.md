@@ -1,6 +1,6 @@
 # Generators
 
-URDF, XACRO, and SRDF generators for converting Python objects to files.
+URDF, XACRO, SRDF, and MJCF generators for converting Python objects to files.
 
 ## Base XML Engine
 
@@ -50,6 +50,19 @@ All XML-based generators in LinkForge inherit from a shared base engine that han
 The SRDF generator is documented with the rest of the SRDF layer (models, parser, generator)
 on the dedicated [SRDF reference page](srdf.md).
 
+## MJCF Generator
+
+The `MJCFGenerator` compiles LinkForge IR models into MuJoCo XML (MJCF), including
+nested body hierarchies, rotated inertia tensors, joints, actuators, sensors, contact
+exclusions, mimic equality constraints, and keyframes.
+
+```{eval-rst}
+.. autoclass:: linkforge.core.MJCFGenerator
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
 ## Usage Examples
 
 ### Generate URDF
@@ -98,6 +111,18 @@ files = generator.generate(robot)
 # - robot_properties.xacro (materials & dimensions)
 # - robot_macros.xacro (reusable geometries)
 # - robot_ros2_control.xacro (hardware plugins & interfaces)
+```
+
+### Generate MJCF
+
+```python
+from linkforge.core import MJCFGenerator, write_mjcf
+
+# Compile to MuJoCo XML string
+mjcf_xml = MJCFGenerator(floating_base=False).generate(robot)
+
+# Or write directly to a file with relative mesh asset paths
+write_mjcf(robot, "robot.xml")
 ```
 
 ### Export Options
