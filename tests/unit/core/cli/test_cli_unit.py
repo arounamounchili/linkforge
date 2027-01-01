@@ -63,11 +63,11 @@ def test_parse_xacro_args_rejects_invalid_entries(bad_item: str) -> None:
 
 
 def test_build_validator_filtering_and_errors() -> None:
-    """build_validator honors only/skip/check_meshes and rejects unknown names."""
-    validator = build_validator(only=["has_links", "tree"], check_meshes=True)
+    """build_validator honors only/skip/check_meshes (including commas) and rejects unknown names."""
+    validator = build_validator(only=["has_links, tree"], check_meshes=True)
     assert len(validator._checks) == 3
 
-    validator_skipped = build_validator(skip=["semantic", "consistency"])
+    validator_skipped = build_validator(skip=["semantic,consistency"])
     assert len(validator_skipped._checks) == 8
 
     with pytest.raises(ValueError, match="Unknown validation check"):

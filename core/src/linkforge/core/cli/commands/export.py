@@ -46,51 +46,63 @@ def register_parser(
         "export",
         help="Compile a robot description to URDF, XACRO, or SRDF.",
         description="Compile URDF/XACRO robot descriptions deterministically or check for drift.",
+        epilog=(
+            "examples:\n"
+            "  linkforge export robot.xacro -o robot.urdf\n"
+            "  linkforge export robot.xacro -o robot.urdf --check-diff\n"
+            "  linkforge export robot.urdf --to xacro --macros -o robot.xacro"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "file",
         type=Path,
         help="Path to the input .urdf or .xacro file.",
     )
-    parser.add_argument(
+    add_common_input_args(parser)
+
+    output_group = parser.add_argument_group("output options")
+    output_group.add_argument(
         "-o",
         "--output",
         type=Path,
         default=None,
+        metavar="PATH",
         help="Output file path. If omitted, writes generated XML to stdout.",
     )
-    parser.add_argument(
+    output_group.add_argument(
         "--to",
         dest="target_format",
         choices=("urdf", "xacro", "srdf"),
         default=None,
         help="Target output format (inferred from --output extension if omitted; defaults to urdf).",
     )
-    add_common_input_args(parser)
-    parser.add_argument(
+    output_group.add_argument(
+        "--check-diff",
+        action="store_true",
+        help="Compare generated output against --output without overwriting; exit 1 on drift.",
+    )
+
+    gen_group = parser.add_argument_group("generation options")
+    gen_group.add_argument(
         "--no-validate",
         action="store_true",
         help="Skip validation before generating output.",
     )
-    parser.add_argument(
+    gen_group.add_argument(
         "--no-ros2-control",
         action="store_true",
         help="Disable automatic ros2_control generation from transmissions.",
     )
-    parser.add_argument(
+    gen_group.add_argument(
         "--macros",
         action="store_true",
         help="Enable automatic macro generation when exporting XACRO.",
     )
-    parser.add_argument(
+    gen_group.add_argument(
         "--split-files",
         action="store_true",
         help="Split XACRO output into modular files (materials, macros, robot).",
-    )
-    parser.add_argument(
-        "--check-diff",
-        action="store_true",
-        help="Compare generated output against --output without overwriting; exit 1 on drift.",
     )
     parser.set_defaults(handler=run)
     return parser

@@ -24,6 +24,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="linkforge",
         description="LinkForge: Validate, export, and inspect robot descriptions.",
+        epilog=(
+            "examples:\n"
+            "  linkforge validate robot.urdf\n"
+            "  linkforge validate robot.xacro --srdf robot.srdf --check-meshes --strict\n"
+            "  linkforge export robot.xacro -o robot.urdf --check-diff\n"
+            "  linkforge inspect robot.urdf --format json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--version",
@@ -45,7 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Enable debug logging output.",
     )
 
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(
+        dest="command",
+        title="commands",
+        metavar="COMMAND",
+        required=True,
+    )
     validate.register_parser(subparsers)
     export.register_parser(subparsers)
     inspect.register_parser(subparsers)

@@ -101,21 +101,23 @@ def parse_xacro_args(items: Sequence[str] | None) -> dict[str, str]:
 
 def add_common_input_args(parser: argparse.ArgumentParser) -> None:
     """Register shared input/resolution options on a subcommand parser."""
-    parser.add_argument(
+    group = parser.add_argument_group("input options")
+    group.add_argument(
         "--srdf",
         type=Path,
         default=None,
-        help="Optional SRDF file to attach for semantic validation or export.",
+        metavar="PATH",
+        help="Optional SRDF file to include.",
     )
-    parser.add_argument(
+    group.add_argument(
         "--arg",
         dest="xacro_args",
         action="append",
         default=[],
         metavar="KEY=VALUE",
-        help="XACRO $(arg) substitution (supports KEY=VALUE or ROS-style KEY:=VALUE; repeatable).",
+        help="XACRO $(arg) substitution (supports KEY=VALUE or KEY:=VALUE; repeatable).",
     )
-    parser.add_argument(
+    group.add_argument(
         "--package-path",
         dest="package_paths",
         action="append",
@@ -124,10 +126,11 @@ def add_common_input_args(parser: argparse.ArgumentParser) -> None:
         metavar="DIR",
         help="Additional directory to search for package:// URIs (repeatable).",
     )
-    parser.add_argument(
+    group.add_argument(
         "--sandbox-root",
         type=Path,
         default=None,
+        metavar="DIR",
         help="Restrict file and mesh resolution to this directory.",
     )
 
@@ -191,6 +194,11 @@ def load_robot(
     return robot, resolver, parse_issues
 
 
+def _expand_check_names(items: Sequence[str]) -> list[str]:
+    """Expand repeatable and comma-separated check aliases."""
+    return [part.strip() for item in items for part in item.split(",") if part.strip()]
+
+
 def build_validator(
     *,
     only: Sequence[str] = (),
@@ -202,8 +210,8 @@ def build_validator(
     """Build a ``RobotValidator`` filtered by CLI check names.
 
     Args:
-        only: If non-empty, run only these check aliases.
-        skip: Check aliases to exclude from the selected checks.
+        only: If non-empty, run only these check aliases (supports comma-separated values).
+        skip: Check aliases to exclude from the selected checks (supports comma-separated values).
         check_meshes: If True, append the opt-in :class:`MeshPathCheck`.
         resource_resolver: Resolver passed to :class:`MeshPathCheck`.
         base_dir: Base directory for relative mesh paths in :class:`MeshPathCheck`.
@@ -215,18 +223,20 @@ def build_validator(
         ValueError: If an unknown check alias is supplied.
     """
     valid_names = [*CHECK_REGISTRY.keys(), "mesh_paths"]
+    only_names = _expand_check_names(only)
+    skip_names = _expand_check_names(skip)
 
-    for name in (*only, *skip):
+    for name in (*only_names, *skip_names):
         if name not in valid_names:
             choices = ", ".join(valid_names)
             msg = f"Unknown validation check '{name}'. Valid checks: {choices}"
             raise _CLIArgumentError(msg)
 
-    selected_names = list(only) if only else list(CHECK_REGISTRY.keys())
+    selected_names = only_names if only_names else list(CHECK_REGISTRY.keys())
     if check_meshes and "mesh_paths" not in selected_names:
         selected_names.append("mesh_paths")
 
-    skip_set = set(skip)
+    skip_set = set(skip_names)
     checks: list[ValidationCheck] = []
     for name in selected_names:
         if name in skip_set:

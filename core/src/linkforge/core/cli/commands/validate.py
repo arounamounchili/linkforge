@@ -42,6 +42,13 @@ def register_parser(
         "validate",
         help="Validate a URDF or XACRO robot description (and optional SRDF).",
         description="Run kinematic, physical, interface, and semantic validation checks.",
+        epilog=(
+            "examples:\n"
+            "  linkforge validate robot.urdf\n"
+            "  linkforge validate robot.xacro --srdf robot.srdf --package-path . --check-meshes\n"
+            "  linkforge validate robot.urdf --check mass,tree --strict --format json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "file",
@@ -49,44 +56,49 @@ def register_parser(
         help="Path to the .urdf or .xacro file to validate.",
     )
     add_common_input_args(parser)
-    parser.add_argument(
+
+    checks_group = parser.add_argument_group("validation options")
+    checks_group.add_argument(
         "--check",
         dest="checks",
         action="append",
         default=[],
         metavar="NAME",
-        help=f"Run only the specified check(s). Available: {available}.",
+        help=f"Run only the specified check(s) (comma-separated or repeatable). Available: {available}.",
     )
-    parser.add_argument(
+    checks_group.add_argument(
         "--skip",
         dest="skips",
         action="append",
         default=[],
         metavar="NAME",
-        help="Skip the specified check(s).",
+        help="Skip the specified check(s) (comma-separated or repeatable).",
     )
-    parser.add_argument(
+    checks_group.add_argument(
         "--check-meshes",
         action="store_true",
         help="Verify referenced mesh files exist on disk (opt-in).",
     )
-    parser.add_argument(
+    checks_group.add_argument(
         "--strict",
         action="store_true",
         help="Treat validation warnings as errors (exit code 1).",
     )
-    parser.add_argument(
+
+    output_group = parser.add_argument_group("output options")
+    output_group.add_argument(
         "--format",
         dest="output_format",
         choices=("text", "json", "github"),
         default="text",
         help="Output format (default: text).",
     )
-    parser.add_argument(
+    output_group.add_argument(
         "--summary-file",
         type=Path,
         default=None,
-        help="Append a Markdown validation summary table to this file (e.g. $GITHUB_STEP_SUMMARY).",
+        metavar="PATH",
+        help="Append a Markdown summary table to this file (e.g. $GITHUB_STEP_SUMMARY).",
     )
     parser.set_defaults(handler=run)
     return parser

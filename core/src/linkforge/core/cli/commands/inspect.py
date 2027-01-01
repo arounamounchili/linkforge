@@ -31,6 +31,12 @@ def register_parser(
         "inspect",
         help="Inspect summary statistics of a URDF or XACRO robot description.",
         description="Display link/joint counts, DOF, total mass, sensors, and SRDF summary.",
+        epilog=(
+            "examples:\n"
+            "  linkforge inspect robot.urdf\n"
+            "  linkforge inspect robot.xacro --srdf robot.srdf --format json"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "file",
@@ -38,7 +44,9 @@ def register_parser(
         help="Path to the .urdf or .xacro file to inspect.",
     )
     add_common_input_args(parser)
-    parser.add_argument(
+
+    output_group = parser.add_argument_group("output options")
+    output_group.add_argument(
         "--format",
         dest="output_format",
         choices=("text", "json"),
